@@ -12,11 +12,16 @@
 
   let canvas: HTMLCanvasElement;
 
-  const API_URL = 'https://kolown.net/api/ph_collagian';
+  const API_URL = 'https://kolown.net/api/random_asia';
   const CELL_SIZE = 256;
   const COLUMNS = 8;
   const MAX_SPRITES = 500;
-  const SPRITE_LIFETIME_MS = 30_000;
+  const SPRITE_LIFETIME_MS = 70000;
+  const SPRITE_MIN_SIZE = 2;
+  const SPRITE_MAX_SIZE = 8;
+  const ROTATE_SCENE = false;
+  const ROTATE_SPRITES = false;
+  const DRIFT_SPRITES = false;
 
   async function createAtlas(urls: string[]) {
     const columns = COLUMNS;
@@ -133,7 +138,9 @@
           (Math.random() - 0.5) * 10,
           (Math.random() - 0.5) * 14
         );
-        sprite.size = 1 + Math.random() * 2.5;
+        sprite.size =
+          SPRITE_MIN_SIZE +
+          Math.random() * (SPRITE_MAX_SIZE - SPRITE_MIN_SIZE);
         sprite.angle = Math.random() * Math.PI * 2;
         sprites.push(sprite);
 
@@ -150,12 +157,14 @@
       interval = setInterval(addRandomSprite, 900);
 
       engine.runRenderLoop(() => {
-        camera.alpha += 0.0015;
+        if (ROTATE_SCENE) camera.alpha += 0.0015;
 
         for (const sprite of sprites) {
-          sprite.angle += 0.003;
-          sprite.position.y += 0.002;
-          if (sprite.position.y > 6) sprite.position.y = -6;
+          if (ROTATE_SPRITES) sprite.angle += 0.003;
+          if (DRIFT_SPRITES) {
+            sprite.position.y += 0.002;
+            if (sprite.position.y > 6) sprite.position.y = -6;
+          }
         }
         scene?.render();
       });
