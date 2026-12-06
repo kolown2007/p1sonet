@@ -23,6 +23,8 @@
   const ROTATE_SCENE = false;
   const ROTATE_SPRITES = false;
   const DRIFT_SPRITES = false;
+  const EXPORT_WIDTH = 2400;
+  const EXPORT_HEIGHT = 1800;
 
   async function createAtlas(urls: string[]) {
     const columns = COLUMNS;
@@ -129,8 +131,8 @@
           engine!,
           camera,
           {
-            width: engine!.getRenderWidth(),
-            height: engine!.getRenderHeight()
+            width: EXPORT_WIDTH,
+            height: EXPORT_HEIGHT
           },
           undefined,
           'image/png',
