@@ -9,10 +9,11 @@
     SpriteManager,
     Vector3
   } from '@babylonjs/core';
+  import { Tools } from '@babylonjs/core/Misc/tools';
 
   let canvas: HTMLCanvasElement;
 
-  const API_URL = 'https://kolown.net/api/random_asia';
+  const API_URL = 'https://kolown.net/api/brunswick';
   const CELL_SIZE = 256;
   const COLUMNS = 8;
   const MAX_SPRITES = 500;
@@ -83,6 +84,7 @@
     const disposeTimers = new Set<ReturnType<typeof setTimeout>>();
     let atlasUrl: string | undefined;
     let disposed = false;
+    let screenshotHandler: ((event: KeyboardEvent) => void) | undefined;
 
     const sprites: Sprite[] = [];
 
@@ -104,9 +106,9 @@
         return;
       }
 
-      engine = new Engine(canvas, true);
+      engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
       scene = new Scene(engine);
-      scene.clearColor = new Color4(0, 0, 0, 1);
+      scene.clearColor = new Color4(0, 0, 0, 0);
 
       const camera = new ArcRotateCamera(
         'camera',
@@ -119,6 +121,28 @@
       camera.attachControl(canvas, true);
       camera.lowerRadiusLimit = 8;
       camera.upperRadiusLimit = 30;
+      screenshotHandler = (event: KeyboardEvent) => {
+        if (event.code !== 'KeyW' || event.repeat) return;
+        event.preventDefault();
+
+        Tools.CreateScreenshot(
+          engine!,
+          camera,
+          {
+            width: engine!.getRenderWidth(),
+            height: engine!.getRenderHeight()
+          },
+          undefined,
+          'image/png',
+          true,
+          1
+        );
+      };
+      scene.onReadyObservable.addOnce(() => {
+        if (screenshotHandler) {
+          window.addEventListener('keydown', screenshotHandler);
+        }
+      });
 
       spriteManager = new SpriteManager(
         'randomAsiaSprites',
@@ -184,6 +208,9 @@
       for (const timer of disposeTimers) clearTimeout(timer);
       disposeTimers.clear();
       window.removeEventListener('resize', resize);
+      if (screenshotHandler) {
+        window.removeEventListener('keydown', screenshotHandler);
+      }
       scene?.dispose();
       engine?.dispose();
       if (atlasUrl) URL.revokeObjectURL(atlasUrl);
