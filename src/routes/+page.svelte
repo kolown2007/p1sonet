@@ -1,6 +1,20 @@
-
 <script lang="ts">
-  import P1Sonet from '$lib/RandomAsia/random_asia.svelte';
+  import RandomAsia from '$lib/RandomAsia/random_asia.svelte';
+
+  let { data } = $props();
 </script>
 
-<P1Sonet />
+<svelte:head>
+  <title>Random_Asia</title>
+</svelte:head>
+
+<RandomAsia
+  images={data.assets.images}
+  glbs={data.assets.glbs}
+  maxSprites={20}
+  minSize={2}
+  maxSize={8}
+  maxGlbs={500}
+  glbMinSize={0.8}
+  glbMaxSize={10}
+/>
