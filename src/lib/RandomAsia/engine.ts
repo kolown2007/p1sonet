@@ -3,10 +3,14 @@ import {
   Color4,
   Engine,
   HemisphericLight,
+  Mesh,
+  MeshBuilder,
   Scene,
   SceneLoader,
   Sprite,
   SpriteManager,
+  StandardMaterial,
+  Texture,
   TransformNode,
   Vector3,
   type AssetContainer,
@@ -64,6 +68,35 @@ const DEFAULTS: ResolvedOptions = {
 };
 
 
+class DroppedSpriteAsset {
+  public readonly mesh: Mesh;
+
+  constructor(scene: Scene, url: string, position: Vector3, size: number) {
+    const texture = new Texture(url, scene, false, false, Texture.NEAREST_NEAREST);
+    texture.vScale = -1;
+    const material = new StandardMaterial('dropped-image-material', scene);
+    material.diffuseTexture = texture;
+    material.backFaceCulling = false;
+
+    this.mesh = MeshBuilder.CreatePlane('dropped-image-plane', {
+      width: 1,
+      height: 1,
+      sideOrientation: 2
+    }, scene);
+    this.mesh.material = material;
+    this.mesh.position = position;
+    this.mesh.scaling = new Vector3(size, size, size);
+    this.mesh.rotation = Vector3.Zero();
+  }
+
+  dispose() {
+    this.mesh.dispose();
+    const material = this.mesh.material as StandardMaterial | undefined;
+    material?.diffuseTexture?.dispose();
+    material?.dispose();
+  }
+}
+
 export class RandomAsiaEngine {
   private readonly canvas: HTMLCanvasElement;
   private readonly options: ResolvedOptions;
@@ -73,6 +106,7 @@ export class RandomAsiaEngine {
   private spriteManager: SpriteManager | undefined;
   private interval: ReturnType<typeof setInterval> | undefined;
   private readonly sprites: Sprite[] = [];
+  private readonly extraSprites: DroppedSpriteAsset[] = [];
   private readonly glbNodes: Node[] = [];
   private glbContainers: AssetContainer[] = [];
   private readonly disposeTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -151,6 +185,95 @@ export class RandomAsiaEngine {
       this.paused = false;
       this.startSpawning();
     }
+  }
+
+  async addImage(
+    url: string,
+    position: { x?: number; y?: number; z?: number; size?: number } = {}
+  ) {
+    if (!this.scene) throw new Error('Random Asia is not ready.');
+
+    const asset = new DroppedSpriteAsset(
+      this.scene,
+      url,
+      new Vector3(
+        position.x ?? (Math.random() - 0.5) * 18,
+        position.y ?? (Math.random() - 0.5) * 10,
+        position.z ?? (Math.random() - 0.5) * 14
+      ),
+      position.size ?? (this.options.minSize + Math.random() * (this.options.maxSize - this.options.minSize))
+    );
+
+    this.extraSprites.push(asset);
+  }
+
+  async addGlb(
+    url: string,
+    position: { x?: number; y?: number; z?: number; size?: number } = {}
+  ) {
+    if (!this.scene) throw new Error('Random Asia is not ready.');
+
+    const separator = url.lastIndexOf('/');
+    const rootUrl = separator >= 0 ? url.slice(0, separator + 1) : '';
+    const sceneFilename = separator >= 0 ? url.slice(separator + 1) : url;
+    const container = await SceneLoader.LoadAssetContainerAsync(rootUrl, sceneFilename, this.scene);
+
+    const sourceNodes: Node[] = [];
+    for (const rootNode of container.rootNodes) {
+      sourceNodes.push(rootNode);
+    }
+    container.removeAllFromScene();
+
+    const target = new TransformNode('extra-glb-root', this.scene);
+    const entries = container.instantiateModelsToScene(
+      (name) => `random-asia-live-${name}-${Math.random().toString(36).slice(2, 8)}`
+    );
+
+    for (const instance of entries.rootNodes) {
+      if (!(instance instanceof TransformNode)) continue;
+      instance.parent = target;
+      instance.position = Vector3.Zero();
+      instance.scaling = Vector3.One();
+      instance.rotation = Vector3.Zero();
+
+      const bounds = instance.getHierarchyBoundingVectors(true);
+      const dimensions = bounds.max.subtract(bounds.min);
+      const largestDimension = Math.max(dimensions.x, dimensions.y, dimensions.z);
+      const size = position.size ?? (this.options.glbMinSize + Math.random() * (this.options.glbMaxSize - this.options.glbMinSize));
+
+      if (largestDimension > 0) {
+        instance.scaling = Vector3.One().scaleInPlace(size / largestDimension);
+      } else {
+        instance.scaling = new Vector3(size, size, size);
+      }
+
+      const scaledBounds = instance.getHierarchyBoundingVectors(true);
+      const scaledCenter = scaledBounds.min.add(scaledBounds.max).scaleInPlace(0.5);
+      instance.position = new Vector3(
+        position.x ?? (Math.random() - 0.5) * 18,
+        position.y ?? (Math.random() - 0.5) * 10,
+        position.z ?? (Math.random() - 0.5) * 14
+      ).subtractInPlace(scaledCenter);
+    }
+
+    target.position = new Vector3(
+      position.x ?? 0,
+      position.y ?? 0,
+      position.z ?? 0
+    );
+
+    this.glbNodes.push(target);
+    this.glbContainers.push(container);
+    this.perAssetGlbSourceNodes.set(url, sourceNodes);
+
+    const timer = setTimeout(() => {
+      this.disposeTimers.delete(timer);
+      const index = this.glbNodes.indexOf(target);
+      if (index !== -1) this.glbNodes.splice(index, 1);
+      target.dispose();
+      container.dispose();
+    }, this.options.lifetime);
+    this.disposeTimers.add(timer);
   }
 
   async exportPng() {
@@ -372,6 +495,8 @@ export class RandomAsiaEngine {
     this.disposeTimers.clear();
     for (const sprite of this.sprites) sprite.dispose();
     this.sprites.length = 0;
+    for (const asset of this.extraSprites) asset.dispose();
+    this.extraSprites.length = 0;
     this.disposeGlbNodes();
   }
 

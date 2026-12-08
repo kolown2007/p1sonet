@@ -26,5 +26,7 @@ export interface RandomAsiaHandle {
   refresh(): Promise<void>;
   pause(): void;
   resume(): void;
+  addImage(url: string, position?: { x?: number; y?: number; z?: number; size?: number }): Promise<void>;
+  addGlb(url: string, position?: { x?: number; y?: number; z?: number; size?: number }): Promise<void>;
   dispose(): void;
 }

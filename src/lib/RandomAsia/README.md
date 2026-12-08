@@ -53,6 +53,20 @@ API responses use `images` and `glbs`:
 }
 ```
 
+## Console and live asset usage
+
+The component exposes a `window.ra` API once the canvas mounts:
+
+```js
+ra.addImage('https://example.com/one.png')
+ra.addGlb('https://example.com/model.glb')
+ra.pause()
+ra.resume()
+ra.refresh()
+```
+
+You can also drag files directly onto the canvas. Local image or GLB files are accepted and added as separate live assets without rebuilding the atlas.
+
 ## TypeScript usage
 
 ```ts
@@ -64,6 +78,7 @@ const collage = new RandomAsiaEngine(canvas, {
 });
 
 await collage.start();
+await collage.addImage('https://example.com/one.png');
 await collage.exportPng();
 collage.dispose();
 ```
