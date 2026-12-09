@@ -86,6 +86,7 @@ class DroppedSpriteAsset {
     this.mesh.material = material;
     this.mesh.position = position;
     this.mesh.scaling = new Vector3(size, size, size);
+    this.mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
     this.mesh.rotation = Vector3.Zero();
   }
 
