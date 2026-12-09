@@ -3,14 +3,10 @@ import {
   Color4,
   Engine,
   HemisphericLight,
-  Mesh,
-  MeshBuilder,
   Scene,
   SceneLoader,
   Sprite,
   SpriteManager,
-  StandardMaterial,
-  Texture,
   TransformNode,
   Vector3,
   type AssetContainer,
@@ -21,82 +17,9 @@ import { Tools } from '@babylonjs/core/Misc/tools';
 import { createSpriteAtlas } from './atlas';
 import { addPngResolution } from './png-export';
 import type { RandomAsiaOptions } from './types';
-
-interface ResolvedOptions {
-  images?: string[];
-  glbs?: string[];
-  cellSize: number;
-  columns: number;
-  maxSprites: number;
-  maxGlbs: number;
-  lifetime: number;
-  glbMinSize: number;
-  glbMaxSize: number;
-  minSize: number;
-  maxSize: number;
-  spawnInterval: number;
-  rotateScene: boolean;
-  rotateSprites: boolean;
-  driftSprites: boolean;
-  clearColor: [number, number, number, number];
-  exportWidth: number;
-  exportHeight: number;
-  exportDpi: number;
-  exportFilename: string;
-}
-
-const DEFAULTS: ResolvedOptions = {
-  glbs: undefined,
-  cellSize: 512,
-  columns: 8,
-  maxSprites: 500,
-  maxGlbs: 50,
-  lifetime: 70000,
-  glbMinSize: 0.8,
-  glbMaxSize: 2.5,
-  minSize: 2,
-  maxSize: 8,
-  spawnInterval: 900,
-  rotateScene: false,
-  rotateSprites: false,
-  driftSprites: false,
-  clearColor: [0, 0, 0, 0],
-  exportWidth: 7200,
-  exportHeight: 5400,
-  exportDpi: 300,
-  exportFilename: 'random-asia-24x18-300dpi.png'
-};
-
-
-class DroppedSpriteAsset {
-  public readonly mesh: Mesh;
-
-  constructor(scene: Scene, url: string, position: Vector3, size: number) {
-    const texture = new Texture(url, scene, false, false, Texture.NEAREST_NEAREST);
-    texture.vScale = -1;
-    const material = new StandardMaterial('dropped-image-material', scene);
-    material.diffuseTexture = texture;
-    material.backFaceCulling = false;
-
-    this.mesh = MeshBuilder.CreatePlane('dropped-image-plane', {
-      width: 1,
-      height: 1,
-      sideOrientation: 2
-    }, scene);
-    this.mesh.material = material;
-    this.mesh.position = position;
-    this.mesh.scaling = new Vector3(size, size, size);
-    this.mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
-    this.mesh.rotation = Vector3.Zero();
-  }
-
-  dispose() {
-    this.mesh.dispose();
-    const material = this.mesh.material as StandardMaterial | undefined;
-    material?.diffuseTexture?.dispose();
-    material?.dispose();
-  }
-}
+import { DroppedSpriteAsset } from './dropped-sprite';
+import { KeyboardControls } from './keyboard-controls';
+import { resolveOptions, type ResolvedOptions } from './options';
 
 export class RandomAsiaEngine {
   private readonly canvas: HTMLCanvasElement;
@@ -117,39 +40,13 @@ export class RandomAsiaEngine {
   private readonly perAssetGlbSourceNodes = new Map<string, Node[]>();
   private disposed = false;
   private paused = false;
+  private portraitMode = false;
   private resizeHandler = () => this.engine?.resize();
-  private cameraMotion: 'left' | 'right' | 'up' | 'none' = 'none';
-  private keyboardHandler = (event: KeyboardEvent) => {
-    if (event.type === 'keydown') {
-      if (event.code === 'KeyP' && !event.repeat) {
-        event.preventDefault();
-        void this.exportPng().catch((error) => console.error(error));
-      } else if (event.code === 'KeyA') {
-        event.preventDefault();
-        this.cameraMotion = 'left';
-      } else if (event.code === 'KeyD') {
-        event.preventDefault();
-        this.cameraMotion = 'right';
-      } else if (event.code === 'KeyW') {
-        event.preventDefault();
-        this.cameraMotion = 'up';
-      } else if (event.code === 'KeyS') {
-        event.preventDefault();
-        this.cameraMotion = 'none';
-      }
-    }
-  };
-  private blurHandler = () => {
-    this.cameraMotion = 'none';
-  };
+  private keyboardControls: KeyboardControls | undefined;
 
   constructor(canvas: HTMLCanvasElement, options: RandomAsiaOptions = {}) {
     this.canvas = canvas;
-    this.options = {
-      ...DEFAULTS,
-      ...options,
-      clearColor: options.clearColor ?? DEFAULTS.clearColor
-    };
+    this.options = resolveOptions(options);
   }
 
   async start() {
@@ -207,6 +104,85 @@ export class RandomAsiaEngine {
     }
   }
 
+  setPortraitMode(enabled: boolean) {
+    if (this.portraitMode === enabled) return;
+    this.portraitMode = enabled;
+    if (enabled) this.fitAssetsToPortrait();
+    requestAnimationFrame(() => this.engine?.resize());
+  }
+
+  togglePortraitMode() {
+    this.setPortraitMode(!this.portraitMode);
+  }
+
+  isPortraitMode() {
+    return this.portraitMode;
+  }
+
+  private getRandomSpawnPosition(): Vector3 {
+    if (this.portraitMode) {
+      return new Vector3(
+        (Math.random() - 0.5) * 15,
+        (Math.random() - 0.5) * 10,
+        (Math.random() - 0.5) * 14
+      );
+    }
+
+    return new Vector3(
+      (Math.random() - 0.5) * 18,
+      (Math.random() - 0.5) * 10,
+      (Math.random() - 0.5) * 14
+    );
+  }
+
+  private fitPositionToPortrait(position: Vector3): Vector3 {
+    if (!this.portraitMode) return position;
+    position.x = Math.max(-7.5, Math.min(7.5, position.x));
+    position.y = Math.max(-5, Math.min(5, position.y));
+    return position;
+  }
+
+  private getPositionForAsset(position: { x?: number; y?: number; z?: number }): Vector3 {
+    const randomPosition = this.getRandomSpawnPosition();
+    return new Vector3(
+      position.x ?? randomPosition.x,
+      position.y ?? randomPosition.y,
+      position.z ?? randomPosition.z
+    );
+  }
+
+  private fitAssetsToPortrait() {
+    for (const sprite of this.sprites) {
+      this.fitPositionToPortrait(sprite.position);
+    }
+    for (const asset of this.extraSprites) {
+      this.fitPositionToPortrait(asset.mesh.position);
+    }
+    for (const node of this.glbNodes) {
+      if (node instanceof TransformNode) {
+        this.fitPositionToPortrait(node.position);
+      }
+    }
+  }
+
+  removeGlbs() {
+    this.glbUrls = [];
+    this.disposeGlbNodes();
+    for (const container of this.glbContainers) container.dispose();
+    this.glbContainers = [];
+    this.perAssetGlbSourceNodes.clear();
+  }
+
+  remove2dSprites() {
+    this.urls = [];
+    for (const sprite of this.sprites) sprite.dispose();
+    this.sprites.length = 0;
+    for (const asset of this.extraSprites) asset.dispose();
+    this.extraSprites.length = 0;
+    this.spriteManager?.dispose();
+    this.spriteManager = undefined;
+  }
+
   async addImage(
     url: string,
     position: { x?: number; y?: number; z?: number; size?: number } = {}
@@ -216,11 +192,7 @@ export class RandomAsiaEngine {
     const asset = new DroppedSpriteAsset(
       this.scene,
       url,
-      new Vector3(
-        position.x ?? (Math.random() - 0.5) * 18,
-        position.y ?? (Math.random() - 0.5) * 10,
-        position.z ?? (Math.random() - 0.5) * 14
-      ),
+      this.fitPositionToPortrait(this.getPositionForAsset(position)),
       position.size ?? (this.options.minSize + Math.random() * (this.options.maxSize - this.options.minSize))
     );
 
@@ -269,18 +241,11 @@ export class RandomAsiaEngine {
 
       const scaledBounds = instance.getHierarchyBoundingVectors(true);
       const scaledCenter = scaledBounds.min.add(scaledBounds.max).scaleInPlace(0.5);
-      instance.position = new Vector3(
-        position.x ?? (Math.random() - 0.5) * 18,
-        position.y ?? (Math.random() - 0.5) * 10,
-        position.z ?? (Math.random() - 0.5) * 14
+      instance.position = this.fitPositionToPortrait(
+        this.getPositionForAsset(position)
       ).subtractInPlace(scaledCenter);
     }
-
-    target.position = new Vector3(
-      position.x ?? 0,
-      position.y ?? 0,
-      position.z ?? 0
-    );
+    target.position = this.fitPositionToPortrait(this.getPositionForAsset(position));
 
     this.glbNodes.push(target);
     this.glbContainers.push(container);
@@ -299,14 +264,20 @@ export class RandomAsiaEngine {
   async exportPng() {
     if (!this.engine || !this.camera) throw new Error('Random Asia is not ready.');
 
+    const width = this.portraitMode ? 5400 : this.options.exportWidth;
+    const height = this.portraitMode ? 7200 : this.options.exportHeight;
+    const filename = this.portraitMode
+      ? 'random-asia-18x24-300dpi.png'
+      : this.options.exportFilename;
+
     await new Promise<void>((resolve, reject) => {
       Tools.CreateScreenshot(
         this.engine!,
         this.camera!,
-        { width: this.options.exportWidth, height: this.options.exportHeight },
+        { width, height },
         (dataUrl: string) => {
           try {
-            addPngResolution(dataUrl, this.options.exportDpi, this.options.exportFilename);
+            addPngResolution(dataUrl, this.options.exportDpi, filename);
             resolve();
           } catch (error) {
             reject(error);
@@ -326,9 +297,7 @@ export class RandomAsiaEngine {
     this.disposeSprites();
     this.disposeGlbs();
     window.removeEventListener('resize', this.resizeHandler);
-    window.removeEventListener('keydown', this.keyboardHandler);
-    window.removeEventListener('keyup', this.keyboardHandler);
-    window.removeEventListener('blur', this.blurHandler);
+    this.keyboardControls?.dispose();
     this.scene?.dispose();
     this.engine?.dispose();
     if (this.atlasUrl) URL.revokeObjectURL(this.atlasUrl);
@@ -357,29 +326,26 @@ export class RandomAsiaEngine {
     this.camera.attachControl(this.canvas, true);
     this.camera.lowerRadiusLimit = 8;
     this.camera.upperRadiusLimit = 30;
+    this.keyboardControls = new KeyboardControls(() => {
+      void this.exportPng().catch((error) => console.error(error));
+    });
 
     this.engine.runRenderLoop(() => {
-      if (this.cameraMotion === 'left') this.camera!.alpha -= 0.0018;
-      if (this.cameraMotion === 'right') this.camera!.alpha += 0.0018;
-      if (this.cameraMotion === 'up') {
-        this.camera!.beta = Math.max(0.05, this.camera!.beta - 0.0012);
-      }
+      this.keyboardControls?.update(this.camera!);
       if (this.options.rotateScene) this.camera!.alpha += 0.0015;
 
       for (const sprite of this.sprites) {
         if (this.options.rotateSprites) sprite.angle += 0.003;
         if (this.options.driftSprites) {
           sprite.position.y += 0.002;
-          if (sprite.position.y > 6) sprite.position.y = -6;
+          const driftLimit = this.portraitMode ? 5 : 6;
+          if (sprite.position.y > driftLimit) sprite.position.y = -driftLimit;
         }
       }
       this.scene?.render();
     });
 
     window.addEventListener('resize', this.resizeHandler);
-    window.addEventListener('keydown', this.keyboardHandler);
-    window.addEventListener('keyup', this.keyboardHandler);
-    window.addEventListener('blur', this.blurHandler);
   }
 
   private createSprites() {
@@ -450,10 +416,8 @@ export class RandomAsiaEngine {
         .add(scaledBounds.max)
         .scaleInPlace(0.5);
 
-      instance.position = new Vector3(
-        (Math.random() - 0.5) * 18,
-        (Math.random() - 0.5) * 10,
-        (Math.random() - 0.5) * 14
+      instance.position = this.fitPositionToPortrait(
+        this.getRandomSpawnPosition()
       ).subtractInPlace(scaledCenter);
       instance.rotation = new Vector3(
         (Math.random() - 0.5) * Math.PI * 0.35,
@@ -477,11 +441,7 @@ export class RandomAsiaEngine {
 
     const sprite = new Sprite(`random-asia-${this.sprites.length}`, this.spriteManager);
     sprite.cellIndex = Math.floor(Math.random() * this.urls.length);
-    sprite.position = new Vector3(
-      (Math.random() - 0.5) * 18,
-      (Math.random() - 0.5) * 10,
-      (Math.random() - 0.5) * 14
-    );
+    sprite.position = this.fitPositionToPortrait(this.getRandomSpawnPosition());
     sprite.size =
       this.options.minSize +
       Math.random() * (this.options.maxSize - this.options.minSize);

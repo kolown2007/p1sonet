@@ -23,9 +23,13 @@ export interface RandomAsiaOptions {
 
 export interface RandomAsiaHandle {
   exportPng(): Promise<void>;
+  setPortraitMode(enabled: boolean): void;
+  togglePortraitMode(): void;
   refresh(): Promise<void>;
   pause(): void;
   resume(): void;
+  removeGlbs(): void;
+  remove2dSprites(): void;
   addImage(url: string, position?: { x?: number; y?: number; z?: number; size?: number }): Promise<void>;
   addGlb(url: string, position?: { x?: number; y?: number; z?: number; size?: number }): Promise<void>;
   dispose(): void;

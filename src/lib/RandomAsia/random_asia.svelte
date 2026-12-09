@@ -20,9 +20,20 @@
 
   let canvas: HTMLCanvasElement;
   let engine: RandomAsiaEngine | undefined;
+  let portraitMode = $state(false);
 
   export async function exportPng() {
     await engine?.exportPng();
+  }
+
+  export function setPortraitMode(enabled: boolean) {
+    if (!window.matchMedia('(min-width: 768px)').matches) enabled = false;
+    portraitMode = enabled;
+    engine?.setPortraitMode(enabled);
+  }
+
+  export function togglePortraitMode() {
+    setPortraitMode(!portraitMode);
   }
 
   export async function refresh() {
@@ -35,6 +46,14 @@
 
   export async function addGlb(url: string, position?: { x?: number; y?: number; z?: number; size?: number }) {
     await engine?.addGlb(url, position);
+  }
+
+  export function removeGlbs() {
+    engine?.removeGlbs();
+  }
+
+  export function remove2dSprites() {
+    engine?.remove2dSprites();
   }
 
   export function pause() {
@@ -79,7 +98,21 @@
       pause,
       resume,
       refresh,
-      exportPng
+      exportPng,
+      setPortraitMode,
+      togglePortraitMode,
+      removeGlbs,
+      remove2dSprites,
+      remove2d: remove2dSprites,
+      glbRemove: removeGlbs,
+      Glbdremove: removeGlbs
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code === 'Digit1' && !event.repeat) {
+        event.preventDefault();
+        togglePortraitMode();
+      }
     };
 
     const handleDragOver = (event: DragEvent) => {
@@ -87,6 +120,7 @@
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
     };
 
+    window.addEventListener('keydown', handleKeyDown);
     canvas.addEventListener('dragover', handleDragOver);
     canvas.addEventListener('drop', handleDrop);
 
@@ -97,6 +131,7 @@
     });
 
     return () => {
+      window.removeEventListener('keydown', handleKeyDown);
       canvas.removeEventListener('dragover', handleDragOver);
       canvas.removeEventListener('drop', handleDrop);
       delete (window as any).ra;
@@ -105,13 +140,33 @@
   });
 </script>
 
-<canvas
-  bind:this={canvas}
-  class={className}
-  aria-label={ariaLabel}
-></canvas>
+<div class="stage" class:portrait={portraitMode}>
+  <canvas
+    bind:this={canvas}
+    class={className}
+    aria-label={ariaLabel}
+  ></canvas>
+</div>
 
 <style>
+  .stage {
+    width: 100%;
+    height: 100%;
+  }
+
+  @media (min-width: 768px) {
+    .stage.portrait {
+      position: fixed;
+      inset: 0;
+      width: min(calc(100vw - 32px), 75vh);
+      height: auto;
+      aspect-ratio: 3 / 4;
+      margin: auto;
+      background: black;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+    }
+  }
+
   canvas {
     width: 100%;
     height: 100%;

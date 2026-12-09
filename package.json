@@ -24,7 +24,6 @@
 		"@babylonjs/core": "^9.38.1",
 		"@babylonjs/loaders": "^9.38.1",
 		"ably": "^2.27.0",
-		"phaser": "^3.85.1",
 		"pixi.js": "^8.15.0"
 	}
 }
