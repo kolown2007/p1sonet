@@ -118,10 +118,29 @@ export class RandomAsiaEngine {
   private disposed = false;
   private paused = false;
   private resizeHandler = () => this.engine?.resize();
-  private screenshotHandler = (event: KeyboardEvent) => {
-    if (event.code !== 'KeyW' || event.repeat) return;
-    event.preventDefault();
-    void this.exportPng().catch((error) => console.error(error));
+  private cameraMotion: 'left' | 'right' | 'up' | 'none' = 'none';
+  private keyboardHandler = (event: KeyboardEvent) => {
+    if (event.type === 'keydown') {
+      if (event.code === 'KeyP' && !event.repeat) {
+        event.preventDefault();
+        void this.exportPng().catch((error) => console.error(error));
+      } else if (event.code === 'KeyA') {
+        event.preventDefault();
+        this.cameraMotion = 'left';
+      } else if (event.code === 'KeyD') {
+        event.preventDefault();
+        this.cameraMotion = 'right';
+      } else if (event.code === 'KeyW') {
+        event.preventDefault();
+        this.cameraMotion = 'up';
+      } else if (event.code === 'KeyS') {
+        event.preventDefault();
+        this.cameraMotion = 'none';
+      }
+    }
+  };
+  private blurHandler = () => {
+    this.cameraMotion = 'none';
   };
 
   constructor(canvas: HTMLCanvasElement, options: RandomAsiaOptions = {}) {
@@ -307,7 +326,9 @@ export class RandomAsiaEngine {
     this.disposeSprites();
     this.disposeGlbs();
     window.removeEventListener('resize', this.resizeHandler);
-    window.removeEventListener('keydown', this.screenshotHandler);
+    window.removeEventListener('keydown', this.keyboardHandler);
+    window.removeEventListener('keyup', this.keyboardHandler);
+    window.removeEventListener('blur', this.blurHandler);
     this.scene?.dispose();
     this.engine?.dispose();
     if (this.atlasUrl) URL.revokeObjectURL(this.atlasUrl);
@@ -338,6 +359,11 @@ export class RandomAsiaEngine {
     this.camera.upperRadiusLimit = 30;
 
     this.engine.runRenderLoop(() => {
+      if (this.cameraMotion === 'left') this.camera!.alpha -= 0.0018;
+      if (this.cameraMotion === 'right') this.camera!.alpha += 0.0018;
+      if (this.cameraMotion === 'up') {
+        this.camera!.beta = Math.max(0.05, this.camera!.beta - 0.0012);
+      }
       if (this.options.rotateScene) this.camera!.alpha += 0.0015;
 
       for (const sprite of this.sprites) {
@@ -351,7 +377,9 @@ export class RandomAsiaEngine {
     });
 
     window.addEventListener('resize', this.resizeHandler);
-    window.addEventListener('keydown', this.screenshotHandler);
+    window.addEventListener('keydown', this.keyboardHandler);
+    window.addEventListener('keyup', this.keyboardHandler);
+    window.addEventListener('blur', this.blurHandler);
   }
 
   private createSprites() {
