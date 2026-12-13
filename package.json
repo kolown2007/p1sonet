@@ -23,6 +23,7 @@
 	"dependencies": {
 		"@babylonjs/core": "^9.38.1",
 		"@babylonjs/loaders": "^9.38.1",
+		"@huggingface/transformers": "^4.3.2",
 		"ably": "^2.27.0",
 		"pixi.js": "^8.15.0"
 	}
