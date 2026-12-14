@@ -20,20 +20,6 @@ let worker: Worker | undefined;
 let modelReady = $state(false);
 let speechEnabled = $state(false);
 let voices = $state<SpeechSynthesisVoice[]>([]);
-let gradientIndex = $state(0);
-
-const gradients = [
-    'linear-gradient(135deg, #120202 0%, #4a1020 50%, #120202 100%)',
-    'linear-gradient(135deg, #16060f 0%, #613047 50%, #24100a 100%)',
-    'linear-gradient(135deg, #11111c 0%, #3d1f45 50%, #1e0d18 100%)',
-    'linear-gradient(135deg, #21140d 0%, #70452f 50%, #24101c 100%)',
-    'linear-gradient(135deg, #07131a 0%, #164455 50%, #1f1021 100%)',
-    'linear-gradient(135deg, #1b1010 0%, #7a2424 50%, #35151e 100%)'
-];
-
-const changeGradient = () => {
-    gradientIndex = (gradientIndex + 1) % gradients.length;
-};
 
 const narrate = (text: string) => {
     if (!speechEnabled || !('speechSynthesis' in window) || !text.trim()) return;
@@ -129,7 +115,6 @@ onMount(() => {
                 if (story === message.story) {
                     story = `${story} ${message.sentence}`;
                     visibleSentence = message.sentence;
-                    changeGradient();
                     narrate(message.sentence);
                     console.info('[NeverEndingStory] Generated sentence:', message.sentence);
                 } else {
@@ -177,11 +162,11 @@ $effect(() => {
 });
 </script>
 
-<main style:background={gradients[gradientIndex]}>
+<main>
     <p>{visibleSentence}</p>
 
     <button class="speech-button" onclick={toggleSpeech} aria-pressed={speechEnabled}>
-        {speechEnabled ? 'Mute narration' : 'Narrate story'}
+        {speechEnabled ? 'Shhh' : 'Narrate'}
     </button>
 </main>
 
@@ -199,47 +184,13 @@ $effect(() => {
         padding: clamp(1rem, 5vw, 4rem);
 
         overflow: hidden;
-        background-size: 200% 200%;
-        animation: drift-gradient 12s ease-in-out infinite alternate;
-        transition: background 1.2s ease;
-    }
-
-    main::before {
-        content: '';
-        position: absolute;
-        inset: -30%;
-        background: radial-gradient(circle at center, rgba(255, 180, 180, 0.12), transparent 45%);
-        animation: pulse-gradient 8s ease-in-out infinite alternate;
-        pointer-events: none;
-    }
-
-    @keyframes drift-gradient {
-        0% {
-            background-position: 0% 20%;
-        }
-        50% {
-            background-position: 100% 80%;
-        }
-        100% {
-            background-position: 20% 100%;
-        }
-    }
-
-    @keyframes pulse-gradient {
-        from {
-            transform: scale(0.75) rotate(-8deg);
-            opacity: 0.35;
-        }
-        to {
-            transform: scale(1.25) rotate(8deg);
-            opacity: 0.75;
-        }
+        background: url('/bg.png') center / cover no-repeat;
     }
 
     p {
         margin: 0;
-        width: min(80ch, 100%);
-        color: #e63e3e;
+        width: min(60ch, 70vw);
+        color: #8b2222;
         font-size: clamp(1rem, 4vmin, 3rem);
         line-height: 1.4;
         text-align: center;
@@ -250,14 +201,16 @@ $effect(() => {
 
     .speech-button {
         position: absolute;
-        right: 1.25rem;
+        left: 50%;
         bottom: 1.25rem;
-        border: 1px solid rgba(230, 62, 62, 0.6);
+        transform: translateX(-50%);
+        border: 1px solid #414141;
         border-radius: 999px;
         padding: 0.7rem 1rem;
-        background: rgba(18, 2, 2, 0.85);
-        color: #e63e3e;
+        background: rgba(18, 2, 2, 0);
+        color: #741414;
         cursor: pointer;
+     
     }
 
     @media (orientation: portrait) {

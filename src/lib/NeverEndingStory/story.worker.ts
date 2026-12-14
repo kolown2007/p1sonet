@@ -125,7 +125,7 @@ async function generateNext(story: string): Promise<void> {
     isGenerating = true;
 
     const context = storyContext(story);
-    const prompt = `Write exactly one new sentence narrated by the japanese female ninja. Continue her fictional story naturally and do not repeat or quote the story.\n\nStory:\n${context}\n\nNext sentence:`;
+    const prompt = `Write exactly one new sentence narrated by the japanese female ninja.Her story should be about adventure and how they overcome challenges to be with the one she loves. Continue her fictional story naturally and do not repeat or quote the story.\n\nStory:\n${context}\n\nNext sentence:`;
 
     try {
         post({ type: 'prompt', prompt });
